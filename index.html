@@ -1,6 +1,5 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -14,42 +13,40 @@
             background-color: #0d0d1a;
             font-family: 'Cinzel', serif;
         }
-
         canvas {
             display: block;
         }
-
         #lobby {
             position: absolute;
             top: 50%;
             left: 50%;
             transform: translate(-50%, -50%);
             background: rgba(0, 0, 0, 0.8);
-            border-radius: 10px;
+            border-radius: 15px;
             padding: 20px;
             text-align: center;
         }
-
-        #nameInput,
-        #joinButton {
-            margin-top: 10px;
+        #nameInput {
+            color: gold;
+            background: transparent;
+            border: 1px solid gold;
             padding: 10px;
-            font-size: 16px;
-            color: #FFD700;
-            border: 2px solid #FFD700;
-            border-radius: 5px;
-            background-color: transparent;
+            width: 200px;
+            margin: 10px 0;
         }
-
+        #joinButton {
+            color: gold;
+            background: transparent;
+            border: 1px solid gold;
+            padding: 10px 20px;
+            cursor: pointer;
+        }
         #globalLeaderboard {
             margin-top: 10px;
-            color: #FFD700;
+            color: gold;
             text-align: left;
-            font-size: 16px;
         }
-
-        #deathScreen,
-        #countdown {
+        #deathScreen, #countdown {
             position: absolute;
             top: 0;
             left: 0;
@@ -58,48 +55,45 @@
             display: none;
             justify-content: center;
             align-items: center;
-            flex-direction: column;
-            background: rgba(0, 0, 0, 0.8);
-            color: #FFD700;
-        }
-
-        #deathScreen h1,
-        #countdownText {
+            background: rgba(0, 0, 0, 0.7);
+            color: gold;
             font-size: 48px;
-            margin: 0;
         }
-
-        #finalScoreText,
-        #bestScoreText {
-            font-size: 24px;
+        #countdownText {
+            font-size: 72px;
         }
-        
-        #respawnBtn,
-        #lobbyBtn {
-            margin-top: 20px;
-            padding: 10px;
-            font-size: 16px;
-            color: #FFD700;
-            border: 2px solid #FFD700;
-            background-color: transparent;
-            border-radius: 5px;
-        }
-
-        #hud {
+        .healthBar {
             position: absolute;
+            background: darkred;
             top: 20px;
             left: 20px;
-            color: white;
-            z-index: 10;
+            width: 200px;
+            height: 16px;
         }
-
-        #hud div {
-            margin: 5px 0;
+        .healthFill {
+            background: green;
+            height: 100%;
+        }
+        .xpBar {
+            position: absolute;
+            background: navy;
+            top: 44px;
+            left: 20px;
+            width: 200px;
+            height: 10px;
+        }
+        .xpFill {
+            background: blue;
+            height: 100%;
+        }
+        .hudText {
+            position: absolute;
+            color: white;
         }
     </style>
 </head>
-
 <body>
+    <div style="position:fixed;top:0;left:0;right:0;background:#ff6b35;color:white;text-align:center;padding:6px;font-size:13px;z-index:9999;">🎮 Demo client — deploy server.js on Railway/Render for full multiplayer. <a href="https://github.com/caytec/territorytitans-io" style="color:white">Get server code →</a></div>
     <canvas id="gameCanvas"></canvas>
     <div id="lobby">
         <h1>TerritoryTitans.io</h1>
@@ -109,25 +103,18 @@
     </div>
     <div id="deathScreen">
         <h1>YOU DIED</h1>
-        <p id="finalScoreText"></p>
-        <p id="bestScoreText"></p>
+        <p id="finalScoreText">Final Score: 0</p>
+        <p id="bestScoreText">All-Time Best: 0</p>
         <button id="respawnBtn">Respawn</button>
-        <button id="lobbyBtn">Return to Lobby</button>
+        <button id="lobbyBtn">Back to Lobby</button>
     </div>
     <div id="countdown">
         <h1 id="countdownText"></h1>
     </div>
-    <div id="hud">
-        <div id="health">HP: 100</div>
-        <div id="xp">XP: 0</div>
-        <div id="score">Score: 0</div>
-        <div id="ping">Ping: 0ms</div>
-        <div id="timer">Time: 00:00</div>
-    </div>
 
     <script>
-        let gameState = "lobby";
-        let socket = io();
+        let gameState = 'lobby';
+        let socket = io(window.location.hostname === 'localhost' ? 'http://localhost:3000' : '');
         let playerId = null;
         let roomId = null;
         let playerProfile = { level: 1, xp: 0, allTimeScore: 0 };
@@ -150,8 +137,8 @@
         let serverPlayers = [];
         let serverBots = [];
         let serverCollectibles = [];
-        const canvas = document.getElementById("gameCanvas");
-        const ctx = canvas.getContext("2d");
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
         canvas.width = window.innerWidth;
         canvas.height = window.innerHeight;
 
@@ -213,110 +200,130 @@
             });
         }
 
-        socket.on("connect", () => {
-            socket.emit("requestLeaderboard");
+        socket.on('connect', () => {
+            socket.emit('requestLeaderboard');
         });
 
-        socket.on("globalLeaderboard", data => {
-            const leaderboardDiv = document.getElementById("globalLeaderboard");
-            leaderboardDiv.innerHTML = '<h3>All-Time Top 10</h3>';
-            data.forEach((player, index) => {
-                leaderboardDiv.innerHTML += `<div>${index + 1}. ${player.username} - ${player.allTimeScore} - Level ${player.level} - Games Played ${player.gamesPlayed}</div>`;
-            });
+        socket.on('globalLeaderboard', data => {
+            const leaderboardHTML = `<h3>All-Time Top 10</h3>` + data.map(
+                player => `<div>${player.rank}: ${player.username} - ${player.allTimeScore} (Level ${player.level}, ${player.gamesPlayed} games)</div>`
+            ).join('');
+            document.getElementById('globalLeaderboard').innerHTML = leaderboardHTML;
         });
 
-        socket.on("roomJoined", data => {
+        socket.on('roomJoined', data => {
             playerId = data.playerId;
             roomId = data.roomId;
             if (data.profile) {
                 playerProfile = data.profile;
-                playerLevel = data.profile.level;
-                playerXp = data.profile.xp;
+                playerLevel = playerProfile.level;
+                playerXp = playerProfile.xp;
             }
             leaderboard = data.leaderboard;
             predictedX = Math.random() * WORLD_W;
             predictedY = Math.random() * WORLD_H;
-            document.getElementById("lobby").style.display = "none";
+            document.getElementById('lobby').style.display = 'none';
             startCountdown();
         });
 
-        socket.on("gameState", data => {
+        socket.on('gameState', data => {
             gameTimer = data.gameTimer;
             serverCollectibles = data.collectibles;
-            serverPlayers = data.players.map(p => {
-                if (p.id === playerId) {
-                    playerHp = p.hp;
-                    playerScore = p.score;
-                    playerXp = p.xp;
-                    playerLevel = p.level;
-                } else {
-                    if (!remoteEntities.has(p.id)) {
-                        remoteEntities.set(p.id, { ...p, renderX: p.x, renderY: p.y });
-                    } else {
-                        const remotePlayer = remoteEntities.get(p.id);
-                        remotePlayer.x = p.x;
-                        remotePlayer.y = p.y;
-                    }
-                }
-            });
-            updateInterpolation();
+            serverPlayers = data.players.map(player => {
+                remoteEntities.set(player.id, { renderX: player.x, renderY: player.y, username: player.username });
+                return player.id === playerId ? player : null;
+            }).filter(Boolean);
+            serverBots = data.bots.map(bot => ({ renderX: bot.x, renderY: bot.y }));
         });
 
-        socket.on("playerDied", data => {
+        socket.on('playerDied', data => {
             if (data.playerId === playerId) {
-                gameState = "dead";
-                showDeathScreen();
-                document.getElementById("finalScoreText").innerText = "Final Score: " + playerScore;
-                document.getElementById("bestScoreText").innerText = "All-Time Best: " + playerProfile.allTimeScore;
+                gameState = 'dead';
+                document.getElementById('deathScreen').style.display = 'flex';
+                document.getElementById('finalScoreText').innerText = `Final Score: ${playerScore}`;
+                document.getElementById('bestScoreText').innerText = `All-Time Best: ${playerProfile.allTimeScore}`;
             }
         });
 
-        socket.on("pong", () => {
-            ping = Date.now() - pingStart;
+        socket.on('matchEnd', data => {
+            gameState = 'dead';
+            document.getElementById('deathScreen').style.display = 'flex';
+            document.getElementById('finalScoreText').innerText = `Final Score: ${playerScore}`;
         });
 
+        const keys = {};
+        const mouse = { x: 0, y: 0, down: false, rightDown: false };
+
+        window.addEventListener('keydown', (event) => {
+            keys[event.key] = true;
+        });
+
+        window.addEventListener('keyup', (event) => {
+            keys[event.key] = false;
+        });
+
+        window.addEventListener('mousemove', (event) => {
+            mouse.x = event.clientX;
+            mouse.y = event.clientY;
+        });
+
+        window.addEventListener('mousedown', (event) => {
+            if (event.button === 0) mouse.down = true;
+            if (event.button === 2) mouse.rightDown = true;
+        });
+
+        window.addEventListener('mouseup', (event) => {
+            if (event.button === 0) mouse.down = false;
+            if (event.button === 2) mouse.rightDown = false;
+        });
+
+        let countdownStep = 3;
+
         function startCountdown() {
-            gameState = "countdown";
-            document.getElementById("countdown").style.display = "flex";
-            let countdownStep = 3;
-            const countdownText = document.getElementById("countdownText");
+            gameState = 'countdown';
+            document.getElementById('countdown').style.display = 'flex';
+            const countdownText = document.getElementById('countdownText');
             countdownText.innerHTML = countdownStep;
+
             const countdownInterval = setInterval(() => {
                 countdownStep--;
-                if (countdownStep === 2 || countdownStep === 1) {
+                if (countdownStep > 0) {
                     countdownText.innerHTML = countdownStep;
                 } else if (countdownStep === 0) {
                     countdownText.innerHTML = "GO";
                 } else {
                     clearInterval(countdownInterval);
-                    document.getElementById("countdown").style.display = "none";
-                    gameState = "playing";
+                    document.getElementById('countdown').style.display = 'none';
+                    gameState = 'playing';
                 }
             }, 1000);
         }
 
+        function clamp(value, min, max) {
+            return Math.max(min, Math.min(max, value));
+        }
+
         function updatePrediction() {
-            if (gameState !== "playing") return;
+            if (gameState !== 'playing') return;
             let dx = 0;
             let dy = 0;
-            if (keys["w"] || keys["ArrowUp"]) dy -= SPEED;
-            if (keys["s"] || keys["ArrowDown"]) dy += SPEED;
-            if (keys["a"] || keys["ArrowLeft"]) dx -= SPEED;
-            if (keys["d"] || keys["ArrowRight"]) dx += SPEED;
-            predictedX = Math.max(0, Math.min(WORLD_W, predictedX + dx));
-            predictedY = Math.max(0, Math.min(WORLD_H, predictedY + dy));
+            if (keys['w'] || keys['ArrowUp']) dy -= SPEED;
+            if (keys['s'] || keys['ArrowDown']) dy += SPEED;
+            if (keys['a'] || keys['ArrowLeft']) dx -= SPEED;
+            if (keys['d'] || keys['ArrowRight']) dx += SPEED;
+            predictedX = clamp(predictedX + dx, 0, WORLD_W);
+            predictedY = clamp(predictedY + dy, 0, WORLD_H);
             if (dx !== 0 || dy !== 0 || mouse.down || mouse.rightDown) {
                 pingStart = Date.now();
-                const action = mouse.down ? "attack" : mouse.rightDown ? "special" : null;
-                socket.emit("playerInput", { dx, dy, action });
-                socket.emit("ping");
+                socket.emit('playerInput', { dx, dy, action: mouse.down ? 'attack' : mouse.rightDown ? 'special' : null });
+                socket.emit('pong');
             }
         }
 
         function drawWorld() {
             ctx.save();
             ctx.translate(-cam.x, -cam.y);
-            // Draw grid
+            
             ctx.strokeStyle = "#1a1a2e";
             ctx.lineWidth = 1;
             for (let x = 0; x < WORLD_W; x += 100) {
@@ -331,55 +338,107 @@
                 ctx.lineTo(WORLD_W, y);
                 ctx.stroke();
             }
+
             // Draw collectibles
             serverCollectibles.forEach(c => {
-                ctx.fillStyle = c.type === "health" ? "red" : "yellow";
+                ctx.fillStyle = c.type === 'health' ? 'red' : 'yellow';
                 ctx.beginPath();
                 ctx.arc(c.x, c.y, 10, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = "white";
-                ctx.font = "10px Cinzel";
-                ctx.fillText(c.type.charAt(0).toUpperCase(), c.x - 4, c.y + 4);
+                ctx.fillStyle = 'white';
+                ctx.font = '10px Cinzel';
+                ctx.fillText(c.type === 'health' ? 'H' : 'S', c.x - 4, c.y + 4);
             });
+
             // Draw bots
             serverBots.forEach(b => {
-                ctx.fillStyle = "orange";
+                ctx.fillStyle = 'orange';
                 ctx.beginPath();
-                ctx.arc(b.x, b.y, 20, 0, Math.PI * 2);
+                ctx.arc(b.renderX, b.renderY, 20, 0, Math.PI * 2);
                 ctx.fill();
             });
+
             // Draw remote players
             remoteEntities.forEach(entry => {
-                ctx.fillStyle = "cornflowerblue";
+                ctx.fillStyle = 'cornflowerblue';
                 ctx.beginPath();
                 ctx.arc(entry.renderX, entry.renderY, 22, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = "white";
-                ctx.font = "12px Cinzel";
-                // Draw hp bar
-                ctx.fillText(entry.username, entry.renderX - 10, entry.renderY - 25);
             });
+
             // Draw local player
-            ctx.fillStyle = "gold";
+            ctx.fillStyle = 'gold';
             ctx.beginPath();
             ctx.arc(predictedX, predictedY, 24, 0, Math.PI * 2);
             ctx.fill();
+            
             ctx.restore();
         }
 
         function drawHUD() {
-            document.getElementById("health").innerHTML = "HP: " + playerHp;
-            document.getElementById("xp").innerHTML = "XP: " + playerXp;
-            document.getElementById("score").innerHTML = "Score: " + playerScore;
-            document.getElementById("ping").innerHTML = "Ping: " + ping + "ms";
-            const minutes = Math.floor(gameTimer / 60);
-            const seconds = gameTimer % 60;
-            document.getElementById("timer").innerHTML = "Time: " + (minutes < 10 ? "0" + minutes : minutes) + ":" + (seconds < 10 ? "0" + seconds : seconds);
+            // Health bar
+            const healthBar = document.querySelector('.healthBar');
+            healthBar.style.width = `${(playerHp / playerMaxHp) * 200}px`;
+            document.querySelector('.healthFill').style.width = `${(playerHp / playerMaxHp) * 100}%`;
+
+            // XP bar
+            const xpBar = document.querySelector('.xpBar');
+            xpBar.style.width = `${(playerXp / 500) * 200}px`;
+            document.querySelector('.xpFill').style.width = `${(playerXp / 500) * 100}%`;
+
+            // Labels
+            const healthText = document.createElement('div');
+            healthText.className = 'hudText';
+            healthText.innerText = `HP: ${playerHp}`;
+            document.body.append(healthText);
+            healthText.style.position = 'absolute';
+            healthText.style.top = '20px';
+            healthText.style.left = '20px';
+
+            const xpText = document.createElement('div');
+            xpText.className = 'hudText';
+            xpText.innerText = `XP: ${playerXp}`;
+            document.body.append(xpText);
+            xpText.style.position = 'absolute';
+            xpText.style.top = '44px';
+            xpText.style.left = '20px';
+
+            const levelText = document.createElement('div');
+            levelText.className = 'hudText';
+            levelText.innerText = `Level: ${playerLevel}`;
+            document.body.append(levelText);
+            levelText.style.position = 'absolute';
+            levelText.style.top = '62px';
+            levelText.style.left = '20px';
+
+            const scoreText = document.createElement('div');
+            scoreText.className = 'hudText';
+            scoreText.innerText = `Score: ${playerScore}`;
+            document.body.append(scoreText);
+            scoreText.style.position = 'absolute';
+            scoreText.style.top = '80px';
+            scoreText.style.left = '20px';
+
+            const pingText = document.createElement('div');
+            pingText.className = 'hudText';
+            pingText.innerText = `Ping: ${ping} ms`;
+            document.body.append(pingText);
+            pingText.style.position = 'absolute';
+            pingText.style.top = '20px';
+            pingText.style.right = '20px';
+
+            const timerText = document.createElement('div');
+            timerText.className = 'hudText';
+            timerText.innerText = `Time: ${Math.floor(gameTimer / 20)}`;
+            document.body.append(timerText);
+            timerText.style.position = 'absolute';
+            timerText.style.top = '30px';
+            timerText.style.left = 'center';
         }
 
         function gameLoop() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
-            if (gameState === "playing") {
+            if (gameState === 'playing') {
                 updateCamera();
                 updatePrediction();
                 updateInterpolation();
@@ -391,59 +450,29 @@
             requestAnimationFrame(gameLoop);
         }
 
-        let keys = {};
-        let mouse = { x: 0, y: 0, down: false, rightDown: false };
-
-        window.addEventListener("keydown", (event) => {
-            keys[event.key] = true;
-        });
-
-        window.addEventListener("keyup", (event) => {
-            keys[event.key] = false;
-        });
-
-        window.addEventListener("mousemove", (event) => {
-            mouse.x = event.clientX;
-            mouse.y = event.clientY;
-        });
-
-        window.addEventListener("mousedown", (event) => {
-            if (event.button === 0) mouse.down = true;
-            if (event.button === 2) mouse.rightDown = true;
-        });
-
-        window.addEventListener("mouseup", (event) => {
-            if (event.button === 0) mouse.down = false;
-            if (event.button === 2) mouse.rightDown = false;
-        });
-
-        document.getElementById("joinButton").addEventListener("click", () => {
-            const username = document.getElementById("nameInput").value;
-            if (username) {
-                socket.emit("joinRoom", { username });
-                gameState = "matchmaking";
+        document.getElementById('joinButton').onclick = () => {
+            const username = document.getElementById('nameInput').value;
+            if (username.trim() !== "") {
+                socket.emit('joinRoom', { username });
+                gameState = 'matchmaking';
             }
-        });
+        };
 
-        document.getElementById("respawnBtn").addEventListener("click", () => {
-            socket.emit("respawn");
-            document.getElementById("deathScreen").style.display = "none";
-            gameState = "matchmaking";
-        });
+        document.getElementById('respawnBtn').onclick = () => {
+            socket.emit('respawn');
+            document.getElementById('deathScreen').style.display = 'none';
+            gameState = 'matchmaking';
+        };
 
-        document.getElementById("lobbyBtn").addEventListener("click", () => {
-            document.getElementById("deathScreen").style.display = "none";
-            document.getElementById("lobby").style.display = "block";
-            gameState = "lobby";
-            socket.emit("requestLeaderboard");
-        });
+        document.getElementById('lobbyBtn').onclick = () => {
+            document.getElementById('deathScreen').style.display = 'none';
+            document.getElementById('lobby').style.display = 'block';
+            socket.emit('requestLeaderboard');
+            gameState = 'lobby';
+        };
 
-        function showDeathScreen() {
-            document.getElementById("deathScreen").style.display = "flex";
-        }
-
+        startCountdown();
         requestAnimationFrame(gameLoop);
     </script>
 </body>
-
 </html>
